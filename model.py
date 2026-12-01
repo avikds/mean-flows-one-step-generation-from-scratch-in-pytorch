@@ -262,3 +262,41 @@ def average_velocity(v_fn, z, r, t, n_steps=100):
             avg_v
         )
 
+# Step 7 - sample_t_r
+def sample_t_r(n, generator=None, mu=-0.4, sigma=1.0, ratio=0.25):
+    """
+    Sample two time values (r, t) for MeanFlow training.
+
+    Args:
+        n: Number of samples in the batch.
+        generator: Optional PyTorch random number generator.
+        mu: Mean of the normal distribution.
+        sigma: Standard deviation of the normal distribution.
+        ratio: Fraction of rows where r and t remain different.
+
+    Returns:
+        r, t: Two tensors of shape (n, 1), satisfying r <= t.
+    """
+
+    # Draw two independent samples from the normal distribution.
+    noise1 = torch.randn(n, 1, generator=generator)
+    noise2 = torch.randn(n, 1, generator=generator)
+
+    # Transform the normal samples into logit-normal time values.
+    time1 = torch.sigmoid(mu + sigma * noise1)
+    time2 = torch.sigmoid(mu + sigma * noise2)
+
+    # Assign the larger time to t and the smaller time to r.
+    r = torch.minimum(time1, time2)
+    t = torch.maximum(time1, time2)
+
+    # Draw one uniform random number for each row.
+    random_values = torch.rand(n, 1, generator=generator)
+
+    # For rows where the random value is not below ratio,
+    # set r equal to t.
+    same_time_mask = random_values >= ratio
+    r = torch.where(same_time_mask, t, r)
+
+    return r, t
+
