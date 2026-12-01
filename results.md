@@ -15,10 +15,6 @@ Toy data: eight Gaussian blobs (std 0.2) on a ring of radius 2. 'On a blob' = wi
     field are curved, so this is not a network error. The average velocity makes the same jump exactly.
 
 [2] Flow Matching and MeanFlow, same network (hidden 64), 1,800 steps of 256, squared L2 loss (p = 0)   [1s]
-C:\Users\avikd\AppData\Roaming\Python\Python314\site-packages\triton\windows_utils.py:465: UserWarning: Failed to find CUDA. Install CUDA Toolkit (https://developer.nvidia.com/cuda-downloads) or set CUDA_HOME / CUDA_PATH environment variable.
-  warnings.warn("Failed to find CUDA."
-C:\Users\avikd\AppData\Roaming\Python\Python314\site-packages\torch\jit\_script.py:1485: FutureWarning: `torch.jit.script` is not supported in Python 3.14+ and may break. Please switch to `torch.compile` or `torch.export`.
-  warnings.warn(
   Flow Matching (r = t always)   (trained in 16s; 25,346 parameters)
     u_theta, 1 evaluation         :   0.0% on a blob, 0 of 8 blobs, Frechet  2.820
     u_theta, 2 evaluations        :  43.7% on a blob, 8 of 8 blobs, Frechet  0.287
