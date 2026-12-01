@@ -488,31 +488,32 @@ def meanflow_loss(net, x, eps, r, t, c=None, omega=1.0, p=1.0):
     return loss
 
 # Step 12 - train_meanflow
-def train_meanflow(net, data, steps, batch_size=256, lr=1e-3, ratio=0.25, mu=-0.4, sigma=1.0, p=1.0,
-                   labels=None, omega=1.0, drop=0.1, seed=0):
+def train_meanflow(net, data, steps, batch_size=256, lr=1e-3, ratio=0.25,
+                   mu=-0.4, sigma=1.0, p=1.0, labels=None,
+                   omega=1.0, drop=0.1, seed=0):
     """
-    Train the MeanFlow network using the MeanFlow objective.
+    Train a MeanFlow network using the MeanFlow objective.
 
     Args:
-        net: MeanFlowNet model.
+        net: MeanFlowNet model to train.
         data: Training data tensor of shape (N, D).
-        steps: Number of training iterations.
-        batch_size: Number of samples per batch.
-        lr: Adam learning rate.
-        ratio: Fraction of samples with different r and t.
-        mu: Mean of the normal distribution for time sampling.
-        sigma: Standard deviation for time sampling.
+        steps: Number of optimization steps.
+        batch_size: Number of samples per training batch.
+        lr: Learning rate for Adam.
+        ratio: Fraction of training samples with distinct r and t.
+        mu: Mean of the logit-normal time distribution.
+        sigma: Standard deviation of the logit-normal distribution.
         p: Adaptive loss weighting exponent.
         labels: Optional class labels of shape (N,).
         omega: Classifier-free guidance scale.
-        drop: Probability of dropping class conditioning.
+        drop: Probability of dropping a class condition.
         seed: Random seed for reproducibility.
 
     Returns:
         List of training loss values as Python floats.
     """
 
-    # Create a seeded random number generator.
+    # Create a reproducible random number generator.
     g = torch.Generator().manual_seed(seed)
 
     # Initialize the Adam optimizer with the specified settings.
@@ -522,10 +523,10 @@ def train_meanflow(net, data, steps, batch_size=256, lr=1e-3, ratio=0.25, mu=-0.
         betas=(0.9, 0.95)
     )
 
-    # Store the training loss from each iteration.
+    # Store the loss value from each training step.
     losses = []
 
-    # Training loop.
+    # Perform the training iterations.
     for _ in range(steps):
 
         # 1. Randomly select a batch of training samples.
@@ -536,33 +537,35 @@ def train_meanflow(net, data, steps, batch_size=256, lr=1e-3, ratio=0.25, mu=-0.
         )
         x = data[idx]
 
-        # 2. Generate Gaussian noise with the same shape as the data batch.
-        eps = torch.randn(x.shape, generator=g)
+        # 2. Generate Gaussian noise matching the data batch.
+        eps = torch.randn(
+            x.shape,
+            generator=g
+        )
 
-        # 3. Sample the two MeanFlow time values.
+        # 3. Sample the two MeanFlow time variables.
         r, t = sample_t_r(
             batch_size,
-            g,
-            mu,
-            sigma,
-            ratio
+            generator=g,
+            mu=mu,
+            sigma=sigma,
+            ratio=ratio
         )
 
         # 4. Prepare optional class conditioning.
         if labels is None:
             c = None
-
         else:
-            # Select the class labels corresponding to the sampled data.
+            # Select the labels corresponding to the sampled data.
             c = labels[idx]
 
-            # Randomly drop class conditioning for classifier-free guidance.
+            # Randomly drop class conditions to enable unconditional training.
             drop_mask = torch.rand(
                 batch_size,
                 generator=g
             ) < drop
 
-            # Replace dropped labels with the unconditional class index.
+            # Replace dropped classes with the no-class embedding index.
             c = torch.where(
                 drop_mask,
                 torch.full_like(c, net.n_classes),
@@ -581,13 +584,17 @@ def train_meanflow(net, data, steps, batch_size=256, lr=1e-3, ratio=0.25, mu=-0.
             p=p
         )
 
-        # 6. Update the network parameters.
+        # Clear gradients from the previous optimization step.
         optimizer.zero_grad()
+
+        # Backpropagate the MeanFlow loss.
         loss.backward()
+
+        # Update the network parameters.
         optimizer.step()
 
         # Record the loss as a standard Python float.
-        losses.append(float(loss.item()))
+        losses.append(loss.item())
 
     return losses
 
