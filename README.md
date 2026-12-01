@@ -23,6 +23,7 @@ python scaffold.py
 - [x] **11.** meanflow_loss
 - [x] **12.** train_meanflow
 - [x] **13.** meanflow_sample
+- [x] **14.** frechet_distance
 
 ---
 

@@ -649,3 +649,58 @@ def meanflow_sample(u_fn, eps, n_steps=1):
 
     return z
 
+# Step 14 - frechet_distance
+def frechet_distance(a, b):
+    """
+    Compute the Fréchet distance between two Gaussian distributions
+    fitted to sample sets a and b.
+
+    Args:
+        a: First sample tensor of shape (N, D).
+        b: Second sample tensor of shape (M, D).
+
+    Returns:
+        Fréchet distance as a Python float.
+    """
+
+    # Convert both sample sets to float64 for numerical stability.
+    a = a.to(dtype=torch.float64)
+    b = b.to(dtype=torch.float64)
+
+    # Compute the mean vectors of both sample sets.
+    mu_a = a.mean(dim=0)
+    mu_b = b.mean(dim=0)
+
+    # Compute unbiased covariance matrices.
+    # torch.cov expects variables along rows, hence the transpose.
+    sigma_a = torch.cov(a.T)
+    sigma_b = torch.cov(b.T)
+
+    # Compute the squared Euclidean distance between the means.
+    mean_diff = (mu_a - mu_b).pow(2).sum()
+
+    # Compute the trace of each covariance matrix.
+    trace_a = torch.trace(sigma_a)
+    trace_b = torch.trace(sigma_b)
+
+    # Compute the eigenvalues of the covariance matrix product.
+    eigenvalues = torch.linalg.eigvals(sigma_a @ sigma_b)
+
+    # Keep the real parts, clamp negative numerical errors to zero,
+    # and sum the square roots of the eigenvalues.
+    sqrt_trace = eigenvalues.real.clamp_min(0).sqrt().sum()
+
+    # Calculate the squared Fréchet distance.
+    distance_squared = (
+        mean_diff
+        + trace_a
+        + trace_b
+        - 2.0 * sqrt_trace
+    )
+
+    # Clamp tiny negative values caused by floating-point roundoff.
+    distance_squared = distance_squared.clamp_min(0.0)
+
+    # Return the result as a standard Python float.
+    return distance_squared.item()
+
