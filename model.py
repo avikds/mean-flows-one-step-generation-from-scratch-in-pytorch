@@ -346,3 +346,31 @@ def meanflow_target(u_fn, z, r, t, v):
 
     return u, u_tgt
 
+# Step 9 - guided_velocity
+def guided_velocity(net, z, t, v, omega):
+    """
+    Compute the classifier-free guided velocity.
+
+    Args:
+        net: Class-conditional MeanFlowNet.
+        z: Input points of shape (B, D).
+        t: Time tensor of shape (B, 1).
+        v: Conditional velocity of shape (B, D).
+        omega: Classifier-free guidance scale (float).
+
+    Returns:
+        Guided velocity tensor of shape (B, D).
+    """
+
+    # Evaluate the class-unconditional network prediction.
+    # Both time arguments are set to t, and c=None disables
+    # class conditioning.
+    with torch.no_grad():
+        v_uncond = net(z, t, t, None)
+
+    # Combine conditional and unconditional velocities
+    # using the classifier-free guidance scale.
+    v_guided = omega * v + (1.0 - omega) * v_uncond
+
+    return v_guided
+
