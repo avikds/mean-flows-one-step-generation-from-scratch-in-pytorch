@@ -601,32 +601,32 @@ def train_meanflow(net, data, steps, batch_size=256, lr=1e-3, ratio=0.25,
 # Step 13 - meanflow_sample
 def meanflow_sample(u_fn, eps, n_steps=1):
     """
-    Generate samples from noise using the MeanFlow model.
+    Generate samples using the MeanFlow average-velocity model.
 
     Args:
-        u_fn: Average velocity prediction function u_fn(z, r, t).
-        eps: Initial Gaussian noise tensor of shape (B, D).
-        n_steps: Number of sampling steps.
+        u_fn: Average-velocity function taking (z, r, t).
+        eps: Initial noise tensor of shape (B, D).
+        n_steps: Number of sampling intervals.
 
     Returns:
-        Generated samples at time t = 0, of shape (B, D).
+        Generated samples at time t = 0.
     """
 
-    # Start the sampling process from the noise at time t = 1.
+    # Start from the initial noise at time t = 1.
     z = eps.clone()
 
-    # Perform sampling without tracking gradients.
+    # Sampling does not require gradient computation.
     with torch.no_grad():
 
-        # Divide the time interval [0, 1] into equal steps.
+        # Divide the interval [0, 1] into equal sampling steps.
         for i in range(n_steps):
 
-            # Current time and previous time.
+            # Define the current and previous time values.
             t_value = 1.0 - i / n_steps
             r_value = 1.0 - (i + 1) / n_steps
 
-            # Create time tensors matching the batch size,
-            # dtype, and device of the input noise.
+            # Create time tensors with the same batch size,
+            # dtype, and device as the input noise.
             t = torch.full(
                 (eps.shape[0], 1),
                 t_value,
@@ -644,9 +644,8 @@ def meanflow_sample(u_fn, eps, n_steps=1):
             # Predict the average velocity between r and t.
             u = u_fn(z, r, t)
 
-            # Update the sample from time t to time r.
+            # Move the sample backwards from time t to time r.
             z = z - (t - r) * u
 
-    # Return the generated samples at time t = 0.
     return z
 
