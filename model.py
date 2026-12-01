@@ -405,3 +405,43 @@ def adaptive_loss(error, p=1.0, c=1e-3):
 
     return loss
 
+# Step 11 - meanflow_loss
+def meanflow_loss(net, x, eps, r, t, c=None, omega=1.0, p=1.0):
+    """
+    Compute the MeanFlow training loss for one batch.
+
+    Args:
+        net: MeanFlowNet model.
+        x: Data tensor of shape (B, D).
+        eps: Noise tensor of shape (B, D).
+        r: Starting times of shape (B, 1).
+        t: Ending times of shape (B, 1).
+        c: Optional class labels of shape (B,).
+        omega: Classifier-free guidance scale.
+        p: Exponent used in adaptive loss weighting.
+
+    Returns:
+        Scalar MeanFlow training loss.
+    """
+
+    # Compute the interpolated point and conditional velocity at time t.
+    z, v = interpolate(x, eps, t)
+
+    # Apply classifier-free guidance when the guidance scale
+    # differs from 1.0.
+    if omega != 1.0:
+        v = guided_velocity(net, z, t, v, omega)
+
+    # Define the MeanFlow network function with the batch's
+    # optional class labels.
+    def u_fn(z_input, r_input, t_input):
+        return net(z_input, r_input, t_input, c)
+
+    # Compute the MeanFlow prediction and detached regression target.
+    u, u_tgt = meanflow_target(u_fn, z, r, t, v)
+
+    # Calculate the adaptively weighted regression loss.
+    loss = adaptive_loss(u - u_tgt, p=p)
+
+    return loss
+
