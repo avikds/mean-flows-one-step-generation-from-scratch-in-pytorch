@@ -196,3 +196,69 @@ def flow_matching_loss(net, x, eps, t):
     # Average the loss across the batch.
     return loss.mean()
 
+# Step 6 - average_velocity
+def average_velocity(v_fn, z, r, t, n_steps=100):
+    """
+    Compute the average velocity between times r and t
+    by integrating the velocity field backwards using
+    the midpoint method.
+
+    Args:
+        v_fn: Instantaneous velocity function v_fn(z, t).
+        z: Starting points at time t, of shape (B, D).
+        r: Starting times of shape (B, 1), with r <= t.
+        t: Ending times of shape (B, 1).
+        n_steps: Number of midpoint integration steps.
+
+    Returns:
+        Average velocity tensor of shape (B, D).
+    """
+
+    # Perform numerical integration without tracking gradients.
+    with torch.no_grad():
+
+        # Time interval between t and r.
+        dt = t - r
+
+        # Step size for each batch element.
+        h = dt / n_steps
+
+        # Initialize the integration at z_t and time t.
+        y = z.clone()
+        tau = t.clone()
+
+        # Integrate backwards from t to r using the midpoint method.
+        for _ in range(n_steps):
+
+            # Velocity at the current position and time.
+            k1 = v_fn(y, tau)
+
+            # Estimate the velocity at the midpoint.
+            k2 = v_fn(
+                y - 0.5 * h * k1,
+                tau - 0.5 * h
+            )
+
+            # Update the position and time backwards.
+            y = y - h * k2
+            tau = tau - h
+
+        # Avoid division by zero when r == t.
+        safe_dt = torch.where(
+            dt == 0,
+            torch.ones_like(dt),
+            dt
+        )
+
+        # Compute average velocity from the displacement.
+        avg_v = (z - y) / safe_dt
+
+        # When r == t, return the instantaneous velocity.
+        instantaneous_v = v_fn(z, t)
+
+        return torch.where(
+            dt == 0,
+            instantaneous_v,
+            avg_v
+        )
+
