@@ -16,6 +16,7 @@ python scaffold.py
 - [x] **4.** flow_matching_loss
 - [x] **6.** average_velocity
 - [x] **7.** sample_t_r
+- [x] **8.** meanflow_target
 
 ---
 

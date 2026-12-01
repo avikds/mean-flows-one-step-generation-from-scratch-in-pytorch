@@ -300,3 +300,49 @@ def sample_t_r(n, generator=None, mu=-0.4, sigma=1.0, ratio=0.25):
 
     return r, t
 
+# Step 8 - meanflow_target
+def meanflow_target(u_fn, z, r, t, v):
+    """
+    Compute the MeanFlow prediction and its regression target.
+
+    The MeanFlow Identity is:
+        u_tgt = sg(v - (t - r) * du/dt)
+
+    where du/dt is the Jacobian-vector product along
+    the path with tangent (v, 0, 1).
+
+    Args:
+        u_fn: Differentiable function u_fn(z, r, t).
+        z: Input points of shape (B, D).
+        r: Starting times of shape (B, 1).
+        t: Ending times of shape (B, 1).
+        v: Instantaneous velocity of shape (B, D).
+
+    Returns:
+        u: Predicted average velocity, retaining gradients.
+        u_tgt: Detached MeanFlow regression target.
+    """
+
+    # Define the tangent vectors for z, r, and t.
+    # The path moves with velocity v, while r remains fixed
+    # and t increases at unit speed.
+    tangent = (
+        v,
+        torch.zeros_like(r),
+        torch.ones_like(t)
+    )
+
+    # Compute the network prediction and its Jacobian-vector
+    # product along the specified tangent direction.
+    u, du_dt = torch.func.jvp(
+        u_fn,
+        (z, r, t),
+        tangent
+    )
+
+    # Construct the MeanFlow regression target.
+    # Detach the target to prevent gradients flowing through it.
+    u_tgt = (v - (t - r) * du_dt).detach()
+
+    return u, u_tgt
+
