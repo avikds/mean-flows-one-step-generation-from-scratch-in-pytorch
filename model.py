@@ -352,43 +352,43 @@ def meanflow_target(u_fn, z, r, t, v):
     """
     Compute the MeanFlow prediction and its regression target.
 
-    The MeanFlow Identity is:
-        u_tgt = sg(v - (t - r) * du/dt)
-
-    where du/dt is the Jacobian-vector product along
-    the path with tangent (v, 0, 1).
+    Uses a Jacobian-vector product (JVP) to calculate the
+    total derivative of u_fn along the flow path.
 
     Args:
-        u_fn: Differentiable function u_fn(z, r, t).
+        u_fn: Differentiable average velocity function u(z, r, t).
         z: Input points of shape (B, D).
         r: Starting times of shape (B, 1).
         t: Ending times of shape (B, 1).
-        v: Instantaneous velocity of shape (B, D).
+        v: Instantaneous velocity at z, of shape (B, D).
 
     Returns:
         u: Predicted average velocity, retaining gradients.
         u_tgt: Detached MeanFlow regression target.
     """
 
-    # Define the tangent vectors for z, r, and t.
-    # The path moves with velocity v, while r remains fixed
-    # and t increases at unit speed.
+    # Define the network function for the Jacobian-vector product.
+    def fn(z_in, r_in, t_in):
+        return u_fn(z_in, r_in, t_in)
+
+    # Define the tangent vector along the flow path:
+    # dz/dt = v, dr/dt = 0, and dt/dt = 1.
     tangent = (
         v,
         torch.zeros_like(r),
         torch.ones_like(t)
     )
 
-    # Compute the network prediction and its Jacobian-vector
-    # product along the specified tangent direction.
+    # Compute the network output and its total derivative
+    # along the flow path using a Jacobian-vector product.
     u, du_dt = torch.func.jvp(
-        u_fn,
+        fn,
         (z, r, t),
         tangent
     )
 
     # Construct the MeanFlow regression target.
-    # Detach the target to prevent gradients flowing through it.
+    # Stop-gradient prevents gradients from flowing through the target.
     u_tgt = (v - (t - r) * du_dt).detach()
 
     return u, u_tgt
