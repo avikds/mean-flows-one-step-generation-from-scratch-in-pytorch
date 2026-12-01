@@ -196,6 +196,48 @@ def flow_matching_loss(net, x, eps, t):
     # Average the loss across the batch.
     return loss.mean()
 
+# Step 5 - euler_sample
+def euler_sample(v_fn, eps, n_steps):
+    """
+    Generate samples using multi-step Euler integration.
+
+    Args:
+        v_fn: Velocity function taking (z, t) as inputs.
+        eps: Initial noise tensor of shape (B, D).
+        n_steps: Number of Euler integration steps.
+
+    Returns:
+        Generated samples at time t = 0.
+    """
+
+    # Start the sampling process from noise at time t = 1.
+    z = eps.clone()
+
+    # Sampling does not require gradient computation.
+    with torch.no_grad():
+
+        # Integrate the velocity field from time 1 down to time 0.
+        for i in range(n_steps):
+
+            # Compute the current time, identical for every batch element.
+            t_value = 1.0 - i / n_steps
+
+            # Create a time tensor with the same dtype and device as eps.
+            t = torch.full(
+                (eps.shape[0], 1),
+                t_value,
+                dtype=eps.dtype,
+                device=eps.device
+            )
+
+            # Predict the velocity at the current point and time.
+            v = v_fn(z, t)
+
+            # Perform one Euler update towards time t = 0.
+            z = z - v / n_steps
+
+    return z
+
 # Step 6 - average_velocity
 def average_velocity(v_fn, z, r, t, n_steps=100):
     """
@@ -548,4 +590,56 @@ def train_meanflow(net, data, steps, batch_size=256, lr=1e-3, ratio=0.25, mu=-0.
         losses.append(float(loss.item()))
 
     return losses
+
+# Step 13 - meanflow_sample
+def meanflow_sample(u_fn, eps, n_steps=1):
+    """
+    Generate samples from noise using the MeanFlow model.
+
+    Args:
+        u_fn: Average velocity prediction function u_fn(z, r, t).
+        eps: Initial Gaussian noise tensor of shape (B, D).
+        n_steps: Number of sampling steps.
+
+    Returns:
+        Generated samples at time t = 0, of shape (B, D).
+    """
+
+    # Start the sampling process from the noise at time t = 1.
+    z = eps.clone()
+
+    # Perform sampling without tracking gradients.
+    with torch.no_grad():
+
+        # Divide the time interval [0, 1] into equal steps.
+        for i in range(n_steps):
+
+            # Current time and previous time.
+            t_value = 1.0 - i / n_steps
+            r_value = 1.0 - (i + 1) / n_steps
+
+            # Create time tensors matching the batch size,
+            # dtype, and device of the input noise.
+            t = torch.full(
+                (eps.shape[0], 1),
+                t_value,
+                dtype=eps.dtype,
+                device=eps.device
+            )
+
+            r = torch.full(
+                (eps.shape[0], 1),
+                r_value,
+                dtype=eps.dtype,
+                device=eps.device
+            )
+
+            # Predict the average velocity between r and t.
+            u = u_fn(z, r, t)
+
+            # Update the sample from time t to time r.
+            z = z - (t - r) * u
+
+    # Return the generated samples at time t = 0.
+    return z
 

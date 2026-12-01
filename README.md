@@ -14,6 +14,7 @@ python scaffold.py
 - [x] **2.** time_embedding
 - [x] **3.** MeanFlowNet
 - [x] **4.** flow_matching_loss
+- [x] **5.** euler_sample
 - [x] **6.** average_velocity
 - [x] **7.** sample_t_r
 - [x] **8.** meanflow_target
@@ -21,6 +22,7 @@ python scaffold.py
 - [x] **10.** adaptive_loss
 - [x] **11.** meanflow_loss
 - [x] **12.** train_meanflow
+- [x] **13.** meanflow_sample
 
 ---
 
