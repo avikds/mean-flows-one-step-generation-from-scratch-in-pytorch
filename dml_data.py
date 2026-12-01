@@ -1,5 +1,5 @@
 """
-Dataset loader for the Deep-ML MeanFlow project.
+Dataset loader for the MeanFlow project.
 
 This module supplies the small interface expected by scaffold.py:
 
