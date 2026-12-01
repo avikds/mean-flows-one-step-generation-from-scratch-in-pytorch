@@ -436,17 +436,15 @@ def adaptive_loss(error, p=1.0, c=1e-3):
     # Flatten all dimensions except the batch dimension.
     error_flat = error.reshape(error.shape[0], -1)
 
-    # Compute the squared L2 norm for each sample.
+    # Compute the squared L2 norm of each sample's error.
     squared_norm = error_flat.pow(2).sum(dim=1)
 
-    # Compute the adaptive weight for each sample.
-    weight = 1.0 / (squared_norm + c).pow(p)
-
-    # Stop gradients from flowing through the adaptive weights.
-    weight = weight.detach()
+    # Compute adaptive weights and detach them from the
+    # computational graph so they act as constants during backpropagation.
+    weights = (squared_norm + c).pow(-p).detach()
 
     # Apply the adaptive weights and average across the batch.
-    loss = (weight * squared_norm).mean()
+    loss = (weights * squared_norm).mean()
 
     return loss
 
