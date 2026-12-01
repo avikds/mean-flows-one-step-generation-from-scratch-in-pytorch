@@ -20,6 +20,7 @@ python scaffold.py
 - [x] **9.** guided_velocity
 - [x] **10.** adaptive_loss
 - [x] **11.** meanflow_loss
+- [x] **12.** train_meanflow
 
 ---
 

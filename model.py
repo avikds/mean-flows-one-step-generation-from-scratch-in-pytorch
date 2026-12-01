@@ -445,3 +445,107 @@ def meanflow_loss(net, x, eps, r, t, c=None, omega=1.0, p=1.0):
 
     return loss
 
+# Step 12 - train_meanflow
+def train_meanflow(net, data, steps, batch_size=256, lr=1e-3, ratio=0.25, mu=-0.4, sigma=1.0, p=1.0,
+                   labels=None, omega=1.0, drop=0.1, seed=0):
+    """
+    Train the MeanFlow network using the MeanFlow objective.
+
+    Args:
+        net: MeanFlowNet model.
+        data: Training data tensor of shape (N, D).
+        steps: Number of training iterations.
+        batch_size: Number of samples per batch.
+        lr: Adam learning rate.
+        ratio: Fraction of samples with different r and t.
+        mu: Mean of the normal distribution for time sampling.
+        sigma: Standard deviation for time sampling.
+        p: Adaptive loss weighting exponent.
+        labels: Optional class labels of shape (N,).
+        omega: Classifier-free guidance scale.
+        drop: Probability of dropping class conditioning.
+        seed: Random seed for reproducibility.
+
+    Returns:
+        List of training loss values as Python floats.
+    """
+
+    # Create a seeded random number generator.
+    g = torch.Generator().manual_seed(seed)
+
+    # Initialize the Adam optimizer with the specified settings.
+    optimizer = torch.optim.Adam(
+        net.parameters(),
+        lr=lr,
+        betas=(0.9, 0.95)
+    )
+
+    # Store the training loss from each iteration.
+    losses = []
+
+    # Training loop.
+    for _ in range(steps):
+
+        # 1. Randomly select a batch of training samples.
+        idx = torch.randint(
+            len(data),
+            (batch_size,),
+            generator=g
+        )
+        x = data[idx]
+
+        # 2. Generate Gaussian noise with the same shape as the data batch.
+        eps = torch.randn(x.shape, generator=g)
+
+        # 3. Sample the two MeanFlow time values.
+        r, t = sample_t_r(
+            batch_size,
+            g,
+            mu,
+            sigma,
+            ratio
+        )
+
+        # 4. Prepare optional class conditioning.
+        if labels is None:
+            c = None
+
+        else:
+            # Select the class labels corresponding to the sampled data.
+            c = labels[idx]
+
+            # Randomly drop class conditioning for classifier-free guidance.
+            drop_mask = torch.rand(
+                batch_size,
+                generator=g
+            ) < drop
+
+            # Replace dropped labels with the unconditional class index.
+            c = torch.where(
+                drop_mask,
+                torch.full_like(c, net.n_classes),
+                c
+            )
+
+        # 5. Compute the MeanFlow training loss.
+        loss = meanflow_loss(
+            net,
+            x,
+            eps,
+            r,
+            t,
+            c=c,
+            omega=omega,
+            p=p
+        )
+
+        # 6. Update the network parameters.
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+
+        # Record the loss as a standard Python float.
+        losses.append(float(loss.item()))
+
+    return losses
+
