@@ -308,38 +308,42 @@ def average_velocity(v_fn, z, r, t, n_steps=100):
 # Step 7 - sample_t_r
 def sample_t_r(n, generator=None, mu=-0.4, sigma=1.0, ratio=0.25):
     """
-    Sample two time values (r, t) for MeanFlow training.
+    Sample pairs of times (r, t) for MeanFlow training.
+
+    Two independent logit-normal times are generated per row.
+    The larger time is assigned to t and the smaller to r.
+    A fraction controlled by ratio keeps distinct time pairs;
+    the remaining pairs have r = t.
 
     Args:
-        n: Number of samples in the batch.
+        n: Number of time pairs to sample.
         generator: Optional PyTorch random number generator.
-        mu: Mean of the normal distribution.
-        sigma: Standard deviation of the normal distribution.
+        mu: Mean of the underlying normal distribution.
+        sigma: Standard deviation of the underlying normal distribution.
         ratio: Fraction of rows where r and t remain different.
 
     Returns:
-        r, t: Two tensors of shape (n, 1), satisfying r <= t.
+        Tuple (r, t), each of shape (n, 1).
     """
 
-    # Draw two independent samples from the normal distribution.
-    noise1 = torch.randn(n, 1, generator=generator)
-    noise2 = torch.randn(n, 1, generator=generator)
+    # Draw two independent normal random samples.
+    noise_1 = torch.randn(n, 1, generator=generator)
+    noise_2 = torch.randn(n, 1, generator=generator)
 
-    # Transform the normal samples into logit-normal time values.
-    time1 = torch.sigmoid(mu + sigma * noise1)
-    time2 = torch.sigmoid(mu + sigma * noise2)
+    # Transform the normal samples into logit-normal times.
+    time_1 = torch.sigmoid(mu + sigma * noise_1)
+    time_2 = torch.sigmoid(mu + sigma * noise_2)
 
-    # Assign the larger time to t and the smaller time to r.
-    r = torch.minimum(time1, time2)
-    t = torch.maximum(time1, time2)
+    # Sort each pair so that r <= t.
+    r = torch.minimum(time_1, time_2)
+    t = torch.maximum(time_1, time_2)
 
     # Draw one uniform random number for each row.
     random_values = torch.rand(n, 1, generator=generator)
 
-    # For rows where the random value is not below ratio,
-    # set r equal to t.
-    same_time_mask = random_values >= ratio
-    r = torch.where(same_time_mask, t, r)
+    # Keep distinct times when the random value is below ratio.
+    # Otherwise, set r equal to t.
+    r = torch.where(random_values < ratio, r, t)
 
     return r, t
 
