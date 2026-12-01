@@ -374,3 +374,34 @@ def guided_velocity(net, z, t, v, omega):
 
     return v_guided
 
+# Step 10 - adaptive_loss
+def adaptive_loss(error, p=1.0, c=1e-3):
+    """
+    Compute the adaptively weighted squared L2 loss.
+
+    Args:
+        error: Regression error tensor of shape (B, ...).
+        p: Exponent controlling the adaptive weighting.
+        c: Small constant for numerical stability.
+
+    Returns:
+        Scalar adaptively weighted loss.
+    """
+
+    # Flatten all dimensions except the batch dimension.
+    error_flat = error.reshape(error.shape[0], -1)
+
+    # Compute the squared L2 norm for each sample.
+    squared_norm = error_flat.pow(2).sum(dim=1)
+
+    # Compute the adaptive weight for each sample.
+    weight = 1.0 / (squared_norm + c).pow(p)
+
+    # Stop gradients from flowing through the adaptive weights.
+    weight = weight.detach()
+
+    # Apply the adaptive weights and average across the batch.
+    loss = (weight * squared_norm).mean()
+
+    return loss
+

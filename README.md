@@ -18,6 +18,7 @@ python scaffold.py
 - [x] **7.** sample_t_r
 - [x] **8.** meanflow_target
 - [x] **9.** guided_velocity
+- [x] **10.** adaptive_loss
 
 ---
 
