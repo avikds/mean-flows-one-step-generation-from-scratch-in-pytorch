@@ -69,3 +69,103 @@ def time_embedding(t, dim, scale=10.0, max_period=100.0):
 
     return embedding
 
+# Step 3 - MeanFlowNet
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+class MeanFlowNet(nn.Module):
+    """
+    Neural network u(z, r, t), optionally conditioned on a class label.
+
+    Uses a residual MLP conditioned on the sinusoidal embeddings
+    of t and the time interval (t - r).
+    """
+
+    def __init__(self, dim, hidden=128, n_blocks=3, embed_dim=32, n_classes=0):
+        super().__init__()
+
+        # Store embedding dimension and number of classes.
+        self.embed_dim = embed_dim
+        self.n_classes = n_classes
+
+        # MLP for embedding the time t.
+        self.t_mlp = nn.Sequential(
+            nn.Linear(embed_dim, hidden),
+            nn.SiLU(),
+            nn.Linear(hidden, hidden)
+        )
+
+        # MLP for embedding the time interval (t - r).
+        self.d_mlp = nn.Sequential(
+            nn.Linear(embed_dim, hidden),
+            nn.SiLU(),
+            nn.Linear(hidden, hidden)
+        )
+
+        # Optional class embedding.
+        # The additional index n_classes represents the "no class" condition.
+        self.cls = (
+            nn.Embedding(n_classes + 1, hidden)
+            if n_classes > 0
+            else None
+        )
+
+        # Input projection from the data dimension to the hidden dimension.
+        self.inp = nn.Linear(dim, hidden)
+
+        # Residual blocks.
+        self.blocks = nn.ModuleList([
+            nn.Linear(hidden, hidden)
+            for _ in range(n_blocks)
+        ])
+
+        # Output projection back to the original data dimension.
+        self.out = nn.Linear(hidden, dim)
+
+    def forward(self, z, r, t, c=None):
+        """
+        Forward pass of the MeanFlow network.
+
+        Args:
+            z: Input tensor of shape (B, dim).
+            r: Starting time tensor of shape (B, 1).
+            t: Ending time tensor of shape (B, 1).
+            c: Optional class labels of shape (B,).
+
+        Returns:
+            Network output of shape (B, dim).
+        """
+
+        # Compute the time-conditioned representation.
+        cond = (
+            self.t_mlp(time_embedding(t, self.embed_dim))
+            + self.d_mlp(time_embedding(t - r, self.embed_dim))
+        )
+
+        # Add class conditioning when class embeddings are enabled.
+        if self.cls is not None:
+
+            # Use the final embedding index for the "no class" condition.
+            if c is None:
+                c = torch.full(
+                    (z.shape[0],),
+                    self.n_classes,
+                    dtype=torch.long,
+                    device=z.device
+                )
+
+            cond = cond + self.cls(c)
+
+        # Project the input into the hidden dimension.
+        h = self.inp(z)
+
+        # Apply the conditioned residual blocks.
+        for block in self.blocks:
+            h = h + block(F.silu(h + cond))
+
+        # Project the final hidden representation to the output dimension.
+        output = self.out(F.silu(h))
+
+        return output
+

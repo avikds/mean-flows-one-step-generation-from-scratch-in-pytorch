@@ -12,6 +12,7 @@ python scaffold.py
 
 - [x] **1.** interpolate
 - [x] **2.** time_embedding
+- [x] **3.** MeanFlowNet
 
 ---
 
