@@ -169,3 +169,30 @@ class MeanFlowNet(nn.Module):
 
         return output
 
+# Step 4 - flow_matching_loss
+def flow_matching_loss(net, x, eps, t):
+    """
+    Compute the Conditional Flow Matching loss for one batch.
+
+    Args:
+        net: MeanFlowNet or another velocity prediction network.
+        x: Data tensor of shape (B, D).
+        eps: Noise tensor of shape (B, D).
+        t: Time tensor of shape (B, 1).
+
+    Returns:
+        Scalar Flow Matching loss.
+    """
+
+    # Obtain the interpolated points and target conditional velocities.
+    z, v = interpolate(x, eps, t)
+
+    # Predict the velocity using equal time inputs (r = t).
+    v_pred = net(z, t, t)
+
+    # Compute squared error, summed over the feature dimensions.
+    loss = (v_pred - v).pow(2).sum(dim=-1)
+
+    # Average the loss across the batch.
+    return loss.mean()
+
