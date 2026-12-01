@@ -399,25 +399,23 @@ def guided_velocity(net, z, t, v, omega):
     Compute the classifier-free guided velocity.
 
     Args:
-        net: Class-conditional MeanFlowNet.
+        net: Class-conditional MeanFlow network.
         z: Input points of shape (B, D).
         t: Time tensor of shape (B, 1).
         v: Conditional velocity of shape (B, D).
-        omega: Classifier-free guidance scale (float).
+        omega: Classifier-free guidance scale.
 
     Returns:
         Guided velocity tensor of shape (B, D).
     """
 
-    # Evaluate the class-unconditional network prediction.
-    # Both time arguments are set to t, and c=None disables
-    # class conditioning.
+    # Compute the class-unconditional network prediction.
+    # No gradients are needed because this result is part of the target.
     with torch.no_grad():
         v_uncond = net(z, t, t, None)
 
-    # Combine conditional and unconditional velocities
-    # using the classifier-free guidance scale.
-    v_guided = omega * v + (1.0 - omega) * v_uncond
+        # Combine conditional and unconditional velocities.
+        v_guided = omega * v + (1.0 - omega) * v_uncond
 
     return v_guided
 
